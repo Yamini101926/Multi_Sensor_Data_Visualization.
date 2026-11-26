@@ -1,0 +1,334 @@
+
+# DAY 7 - MULTI SENSOR DATA VISUALIZATION
+# Grafana Style Robot Monitoring Dashboard
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+from plotly.subplots import make_subplots
+
+np.random.seed(42)
+
+# -----------------------------------
+# 1. GENERATE SENSOR DATA
+# -----------------------------------
+
+n = 100
+time = np.arange(n)
+
+df = pd.DataFrame({
+    "Time": time,
+    "Distance": np.random.randint(20, 200, n),
+    "Temperature": np.random.normal(30, 3, n),
+    "Battery": np.linspace(100, 65, n),
+    "Motor": np.random.randint(100, 300, n),
+    "Voltage": np.random.normal(12, 0.5, n),
+    "Network_In": np.random.randint(10, 100, n),
+    "Network_Out": np.random.randint(10, 100, n),
+    "Robot_X": np.cumsum(np.random.normal(0.2, 0.5, n)),
+    "Robot_Y": np.cumsum(np.random.normal(0.2, 0.5, n))
+})
+
+# -----------------------------------
+# 2. GENERATE LIDAR DATA
+# -----------------------------------
+
+angles = np.linspace(0, 2 * np.pi, 360)
+ranges = np.random.uniform(1, 5, 360)
+
+lidar_x = ranges * np.cos(angles)
+lidar_y = ranges * np.sin(angles)
+
+# -----------------------------------
+# 3. GENERATE THERMAL DATA
+# -----------------------------------
+
+thermal = np.random.uniform(25, 45, (25, 25))
+
+# -----------------------------------
+# 4. CAMERA SIMULATION DATA
+# -----------------------------------
+
+camera_x = np.random.uniform(0, 100, 15)
+camera_y = np.random.uniform(0, 100, 15)
+
+# -----------------------------------
+# 5. CREATE DASHBOARD
+# -----------------------------------
+
+fig = make_subplots(
+    rows=4,
+    cols=3,
+    subplot_titles=(
+        "Front Camera Simulation",
+        "Thermal Heatmap",
+        "LiDAR Point Cloud",
+        "Robot Localization",
+        "Battery Temperature",
+        "Battery Voltage",
+        "Network Monitoring",
+        "Movement Mode",
+        "Battery Health",
+        "Multi Sensor Timeline",
+        "Motor Speed Monitoring",
+        ""
+    ),
+    specs=[
+        [{"type": "xy"}, {"type": "heatmap"}, {"type": "xy"}],
+        [{"type": "xy"}, {"type": "xy"}, {"type": "xy"}],
+        [{"type": "xy"}, {"type": "xy"}, {"type": "indicator"}],
+        [{"type": "xy"}, {"type": "xy"}, None]
+    ],
+    vertical_spacing=0.12,
+    horizontal_spacing=0.08
+)
+
+# -----------------------------------
+# PANEL 1 - CAMERA
+# -----------------------------------
+
+fig.add_trace(
+    go.Scatter(
+        x=camera_x,
+        y=camera_y,
+        mode="markers",
+        marker=dict(size=10, color="cyan"),
+        name="Detected Objects"
+    ), row=1, col=1
+)
+
+# -----------------------------------
+# PANEL 2 - THERMAL HEATMAP
+# -----------------------------------
+
+fig.add_trace(
+    go.Heatmap(
+        z=thermal,
+        colorscale="Hot",
+        showscale=False,
+        name="Thermal"
+    ), row=1, col=2
+)
+
+# -----------------------------------
+# PANEL 3 - LIDAR
+# -----------------------------------
+
+fig.add_trace(
+    go.Scatter(
+        x=lidar_x,
+        y=lidar_y,
+        mode="markers",
+        marker=dict(color=ranges, colorscale="Turbo", size=4),
+        name="LiDAR"
+    ), row=1, col=3
+)
+
+# -----------------------------------
+# PANEL 4 - ROBOT LOCATION
+# -----------------------------------
+
+fig.add_trace(
+    go.Scatter(
+        x=df["Robot_X"],
+        y=df["Robot_Y"],
+        mode="lines+markers",
+        line=dict(color="cyan", width=2),
+        name="Robot Path"
+    ), row=2, col=1
+)
+
+# -----------------------------------
+# PANEL 5 - BATTERY TEMPERATURE
+# -----------------------------------
+
+fig.add_trace(
+    go.Scatter(
+        x=time,
+        y=df["Temperature"],
+        mode="lines",
+        line=dict(color="orange"),
+        name="Temperature"
+    ), row=2, col=2
+)
+
+# -----------------------------------
+# PANEL 6 - BATTERY VOLTAGE
+# -----------------------------------
+
+fig.add_trace(
+    go.Scatter(
+        x=time,
+        y=df["Voltage"],
+        mode="lines",
+        line=dict(color="lime"),
+        name="Voltage"
+    ), row=2, col=3
+)
+
+# -----------------------------------
+# PANEL 7 - NETWORK MONITORING
+# -----------------------------------
+
+fig.add_trace(
+    go.Scatter(
+        x=time,
+        y=df["Network_In"],
+        mode="lines",
+        name="Network Input"
+    ), row=3, col=1
+)
+
+fig.add_trace(
+    go.Scatter(
+        x=time,
+        y=df["Network_Out"],
+        mode="lines",
+        name="Network Output"
+    ), row=3, col=1
+)
+
+# -----------------------------------
+# PANEL 8 - MOVEMENT MODE
+# -----------------------------------
+
+movement = np.random.choice(
+    ["Forward", "Backward", "Left", "Right"],
+    n
+)
+
+movement_counts = pd.Series(movement).value_counts()
+
+fig.add_trace(
+    go.Bar(
+        x=movement_counts.index,
+        y=movement_counts.values,
+        marker_color="cyan",
+        name="Movement"
+    ), row=3, col=2
+)
+
+# -----------------------------------
+# PANEL 9 - BATTERY HEALTH
+# -----------------------------------
+
+fig.add_trace(
+    go.Indicator(
+        mode="gauge+number",
+        value=float(df["Battery"].iloc[-1]),
+        title={"text": "Battery %"},
+        gauge={
+            "axis": {"range": [0, 100]},
+            "bar": {"color": "lime"},
+            "steps": [
+                {"range": [0, 30], "color": "red"},
+                {"range": [30, 60], "color": "orange"},
+                {"range": [60, 100], "color": "green"}
+            ]
+        }
+    ), row=3, col=3
+)
+
+# -----------------------------------
+# PANEL 10 - SENSOR TIMELINE
+# -----------------------------------
+
+for sensor, color in zip(
+    ["US-FRONT", "US-LEFT", "US-RIGHT", "US-REAR"],
+    ["cyan", "orange", "lime", "magenta"]
+):
+    readings = np.random.randint(30, 180, n)
+
+    fig.add_trace(
+        go.Scatter(
+            x=time,
+            y=readings,
+            mode="lines",
+            name=sensor,
+            line=dict(color=color)
+        ), row=4, col=1
+    )
+
+# -----------------------------------
+# PANEL 11 - MOTOR SPEED
+# -----------------------------------
+
+fig.add_trace(
+    go.Scatter(
+        x=time,
+        y=df["Motor"],
+        mode="lines",
+        line=dict(color="magenta"),
+        name="Motor Speed"
+    ), row=4, col=2
+)
+
+# -----------------------------------
+# 6. DASHBOARD DESIGN
+# -----------------------------------
+
+fig.update_layout(
+    title=dict(
+        text="ROBOT MULTI-SENSOR MONITORING DASHBOARD",
+        x=0.5,
+        font=dict(size=24, color="white")
+    ),
+    template="plotly_dark",
+    paper_bgcolor="#101827",
+    plot_bgcolor="#172337",
+    height=1100,
+    showlegend=True,
+    legend=dict(
+        orientation="h",
+        y=-0.08
+    ),
+    margin=dict(l=40, r=40, t=100, b=80)
+)
+
+fig.update_annotations(
+    font=dict(color="white", size=13)
+)
+
+fig.update_xaxes(
+    showgrid=True,
+    gridcolor="#34445c"
+)
+
+fig.update_yaxes(
+    showgrid=True,
+    gridcolor="#34445c"
+)
+
+# -----------------------------------
+# 7. DISPLAY DASHBOARD
+# -----------------------------------
+
+fig.show()
+
+# -----------------------------------
+# 8. SENSOR STATUS REPORT
+# -----------------------------------
+
+print("\n========== ROBOT SENSOR REPORT ==========")
+
+print("Total Readings:", n)
+print("Average Distance:", round(df["Distance"].mean(), 2), "cm")
+print("Average Temperature:", round(df["Temperature"].mean(), 2), "C")
+print("Battery Level:", round(df["Battery"].iloc[-1], 2), "%")
+print("Average Motor Speed:", round(df["Motor"].mean(), 2))
+print("Average Voltage:", round(df["Voltage"].mean(), 2), "V")
+
+if df["Distance"].min() < 50:
+    print("WARNING: Obstacle Detected!")
+else:
+    print("Robot Status: Safe")
+
+print("=========================================")
+
+# -----------------------------------
+# 9. EXPORT SENSOR DATA
+# -----------------------------------
+
+df.to_csv("robot_sensor_dashboard_data.csv", index=False)
+
+print("\nSensor data exported successfully!")
